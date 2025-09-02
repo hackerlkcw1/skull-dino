@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8" />
+  <title>skull-dino</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: monospace;
+      text-align: center;
+      user-select: none;
+      background: #f7f7f7;
+      color: #000;
+      transition: background 0.3s, color 0.3s;
+    }
+    body.dark {
+      background: #121212;
+      color: #eee;
+    }
+    #title {
+      font-size: 28px;
+      font-weight: bold;
+      margin-top: 20px;
+    }
+    #instructions {
+      font-size: 14px;
+      margin: 5px 0 15px;
+      color: #555;
+    }
+    body.dark #instructions {
+      color: #ccc;
+    }
+    canvas {
+      background: #fff;
+      display: block;
+      margin: auto;
+      border-bottom: 2px solid #333;
+      transition: background 0.3s;
+    }
+    body.dark canvas {
+      background: #222;
+      border-bottom-color: #999;
+    }
+    #ranking {
+      position: fixed;
+      bottom: 20px;
+      left: 20px;
+      font-size: 14px;
+      text-align: left;
+      color: inherit;
+    }
+    #hackBtn, #themeBtn {
+      margin: 10px 5px;
+      padding: 6px 12px;
+      font-size: 16px;
+      cursor: pointer;
+      border: none;
+      border-radius: 4px;
+      color: #fff;
+      transition: background 0.3s;
+    }
+    #hackBtn {
+      background: red;
+    }
+    #themeBtn {
+      background: #007bff;
+    }
+    #hackBtn.green {
+      background: green;
+    }
+    body.dark #themeBtn {
+      background: #3399ff;
+      color: #000;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="title">skull-dino</div>
+  <div id="instructions">Pressione "Espaço", "Seta para cima" ou "W" para começar</div>
+  <p>Feito por k4u21321</p>
+
+  <canvas id="game" width="800" height="200"></canvas>
+
+  <button id="hackBtn">Ir</button>
+  <button id="themeBtn">Modo Escuro</button>
+
+  <div id="ranking">
+    <strong>Ranking</strong><br>
+    #1 k4u21321 : 96
+    <strong></strong><br>
+    #2 L7eovski : 61
+  </div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const characterImg = new Image();
+characterImg.src = "dino.png";
+
+const cactusImg = new Image();
+cactusImg.src = "cactus.png";
+
+const jumpSound = new Audio("jump.mp3");
+const scoreSound = new Audio("score.mp3");
+
+const player = {
+  x: 50,
+  y: 150,
+  width: 44,
+  height: 44,
+  vy: 0,
+  gravity: 2,
+  jumpPower: -20,
+  grounded: true
+};
+
+let cactus = {x: 800, y: 156, width: 25, height: 44};
+let score = 0;
+let highScore = 0;
+let speed = 6;
+let started = false;
+let gameOver = false;
+
+let godMode = false;
+const hackBtn = document.getElementById("hackBtn");
+const themeBtn = document.getElementById("themeBtn");
+
+hackBtn.addEventListener("click", () => {
+  if (godMode) return;
+  const senha = prompt("Digite a senha para Ir:");
+  if (senha === "602770488") {
+    godMode = true;
+    hackBtn.classList.add("green");
+  } else {
+    alert("Senha incorreta trouxa!");
+  }
+});
+
+themeBtn.addEventListener("click", () => {
+  document.body.classList.toggle("dark");
+  themeBtn.textContent = document.body.classList.contains("dark") ? "Modo Claro" : "Modo Escuro";
+});
+
+function updateSpeed() {
+  if (score === 5) {
+    speed += 2;
+  } else if (score === 10 || score === 20) {
+    speed += 1;
+  } else if (score === 30) {
+    speed += 4;
+  } else if (score === 40) {
+    speed += 9;
+  } else if (score === 60) {
+    speed += 13;
+  } else if (score === 90) {
+    speed += 16;
+  } else if (score > 40 && [50, 70, 80, 100, 110, 120].includes(score)) {
+    speed += 8;
+  } else if (score === 100) {
+    speed += 30;
+  } else if (score === 150) {
+    speed += 50;
+  } else if (score > 150 && score % 10 === 0) {
+    speed += 100;
+  }
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  ctx.fillStyle = document.body.classList.contains("dark") ? "#eee" : "#000";
+  ctx.font = "20px monospace";
+  ctx.fillText("HI: " + highScore.toString().padStart(5, '0'), 500, 30);
+  ctx.fillText("SCORE: " + score.toString().padStart(5, '0'), 650, 30);
+
+  ctx.drawImage(characterImg, player.x, player.y, player.width, player.height);
+  ctx.drawImage(cactusImg, cactus.x, cactus.y, cactus.width, cactus.height);
+
+  if (gameOver) {
+    ctx.font = "40px monospace";
+    ctx.fillText("TENTA DE NOVO TROUXA", 280, 100);
+    ctx.font = "20px monospace";
+    ctx.fillText("Pressione espaço, seta cima ou W para reiniciar", 150, 130);
+  }
+}
+
+function update() {
+  if (!started || gameOver) return;
+
+  player.y += player.vy;
+  player.vy += player.gravity;
+
+  if (player.y >= 150) {
+    player.y = 150;
+    player.vy = 0;
+    player.grounded = true;
+  }
+
+  cactus.x -= speed;
+  if (cactus.x + cactus.width < 0) {
+    cactus.x = 800;
+    score++;
+    if (score % 10 === 0) scoreSound.play();
+    if (score > highScore) highScore = score;
+    updateSpeed();
+
+    if (score === 170) {
+      gameOver = true;
+      started = false;
+      alert("Parabéns! vou comer seu cu!");
+    }
+  }
+
+  // Colisão precisa encostar "bem encostado"
+  if (
+    !godMode &&
+    player.x + player.width > cactus.x + 5 &&
+    player.x < cactus.x + cactus.width - 5 &&
+    player.y + player.height > cactus.y + 5 &&
+    player.y < cactus.y + cactus.height - 5
+  ) {
+    gameOver = true;
+    started = false;
+  }
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+function resetGame() {
+  cactus.x = 800;
+  score = 0;
+  speed = 6;
+  player.vy = 0;
+  player.grounded = true;
+  player.y = 150;
+  gameOver = false;
+  started = false;
+  hackBtn.classList.remove("green");
+  godMode = false;
+}
+
+document.addEventListener("keydown", e => {
+  if (["Space", "ArrowUp", "KeyW"].includes(e.code)) {
+    if (gameOver) resetGame();
+    if (!started) started = true;
+    if (player.grounded && !gameOver) {
+      player.vy = player.jumpPower;
+      player.grounded = false;
+      jumpSound.play();
+    }
+  }
+});
+
+canvas.addEventListener("click", () => {
+  if (gameOver) {
+    resetGame();
+    started = true;
+  } else {
+    if (!started) started = true;
+    if (player.grounded && !gameOver) {
+      player.vy = player.jumpPower;
+      player.grounded = false;
+      jumpSound.play();
+    }
+  }
+});
+
+loop();
+</script>
+</body>
+</html>
